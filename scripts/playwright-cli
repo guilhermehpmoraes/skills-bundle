@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+base="$(cd -- "$(dirname -- "$0")" && pwd)"
+winhome="$(cat "$base/windows-home")"
+node="$winhome/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node.exe"
+cli="$winhome/.agents/skills/playwright-cli/cli/playwright-cli.js"
+export NO_UPDATE_NOTIFIER=1
+export WSLENV="NO_UPDATE_NOTIFIER:${WSLENV:-}"
+exec "$node" "$(wslpath -w "$cli")" "$@"
