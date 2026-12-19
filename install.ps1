@@ -3,10 +3,13 @@
 param(
     [string] $Distro = '',
     [switch] $Check,
-    [switch] $Simulate
+    [switch] $Simulate,
+    [switch] $Claude,
+    [switch] $ClaudeOnly
 )
 $ErrorActionPreference = 'Stop'
 if ($Check -and $Simulate) { throw 'Choose -Check or -Simulate.' }
+if ($Claude -and $ClaudeOnly) { throw 'Choose -Claude or -ClaudeOnly.' }
 $mode = if ($Check) { 'check' } elseif ($Simulate) { 'simulate' } else { 'install' }
 $runtime = Join-Path $HOME '.cache\codex-runtimes\codex-primary-runtime\dependencies'
 $python = Join-Path $runtime 'python\python.exe'
@@ -29,15 +32,22 @@ try {
         Write-Host 'Perfil completo: Windows + WSL2. Inclui as regras pessoais de Git Flow e push apos finish.'
         Write-Host 'Revise profiles/wsl/git-flow.md e o README antes de executar.'
     }
-    foreach ($action in @('preflight', $mode)) {
-        & $python -B -X utf8 -u (Join-Path $PSScriptRoot 'install.py') $action
-        if ($LASTEXITCODE -ne 0) { throw "Falha no Windows ($action)." }
-        & wsl.exe @wslArgs --cd $PSScriptRoot --exec python3 -B -X utf8 -u install.py $action --windows-home $HOME
-        if ($LASTEXITCODE -ne 0) {
-            throw "Falha no WSL ($action). Confira a distro, Python 3.11+, curl e a extensao remota do Codex."
+    if (!$ClaudeOnly) {
+        foreach ($action in @('preflight', $mode)) {
+            & $python -B -X utf8 -u (Join-Path $PSScriptRoot 'install.py') $action
+            if ($LASTEXITCODE -ne 0) { throw "Falha no Windows ($action)." }
+            & wsl.exe @wslArgs --cd $PSScriptRoot --exec python3 -B -X utf8 -u install.py $action --windows-home $HOME
+            if ($LASTEXITCODE -ne 0) {
+                throw "Falha no WSL ($action). Confira a distro, Python 3.11+, curl e a extensao remota do Codex."
+            }
         }
+        Write-Host "OK - Windows + WSL2 ($mode)."
     }
-    Write-Host "OK - Windows + WSL2 ($mode)."
+    if ($Claude -or $ClaudeOnly) {
+        & wsl.exe @wslArgs --cd $PSScriptRoot --exec python3 -B -X utf8 -u install_claude.py $mode --windows-home $HOME
+        if ($LASTEXITCODE -ne 0) { throw "Falha no Claude Code ($mode)." }
+        Write-Host "OK - Claude Code no WSL2 ($mode)."
+    }
 } finally {
     $env:BUNDLE_CODEX_EXE = $previousExe
 }

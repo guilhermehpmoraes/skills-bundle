@@ -11,8 +11,10 @@ Revisões usadas para preparar as adaptações e conferir o conteúdo em 19/12/2
 - [superpowers · 522986da](https://github.com/obra/superpowers/tree/522986dabe61efd8bee711a6ffe30df679cf6195)
 - [ui-ux-pro-max-skill · 8e8e3f93](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/8e8e3f93225267bf1e3fc11809c111a8e289f943)
 
-O diretório `vendor/superpowers` guarda as 15 skills originais do plugin 7.1.0 para consulta. O instalador usa o catálogo oficial do Codex. As versões dos executáveis e pacotes usados na instalação estão fixadas pelas URLs e SHA-256 em [artifacts.json](artifacts.json).
+O diretório `vendor/superpowers` guarda as 15 skills originais do plugin 7.1.0 para consulta. O instalador usa o catálogo oficial do Codex e, no perfil opcional Claude, o marketplace oficial do próprio Superpowers (obra/superpowers-marketplace). As versões dos executáveis e pacotes usados na instalação estão fixadas pelas URLs e SHA-256 em [artifacts.json](artifacts.json).
 
 As integrações de Caveman, Ponytail, Impeccable, UI/UX Pro Max e Playwright CLI têm instruções adaptadas para o Codex e para os dois ambientes. A integração local com o AI Memory usa o protocolo MCP por entrada e saída padrão. O RTK usa a edição OSS. As licenças e os avisos dos projetos acompanham as respectivas pastas. O código do Playwright CLI para Windows inclui a entrada JavaScript do projeto da Microsoft. Os arquivos de dependências são obtidos do registro npm sem executar scripts de instalação.
 
 `branch-manager` e `commit-message` são as skills pessoais de Git do perfil WSL. As demais regras de uso ficam em `profiles/`. A instalação não inclui histórico, dados de projetos, memórias, credenciais nem os arquivos completos de configuração da máquina de origem.
+
+O perfil Claude Code reaproveita as mesmas fontes locais, adaptando caminhos de descoberta e mantendo um banco independente do AI Memory. As regras e arquivos gerenciados pelo Codex são preservados.

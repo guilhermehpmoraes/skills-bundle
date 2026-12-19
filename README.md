@@ -1,12 +1,13 @@
-# Skills Bundle · Codex no Windows + WSL2
+# Skills Bundle · Codex e Claude Code no Windows + WSL2
 
-Este é o setup que uso para programar no **VS Code conectado ao WSL2** e, de vez em quando, no **Codex App do Windows**. As skills ficam disponíveis para o usuário em todos os projetos. No dia a dia, peço o trabalho pelo chat.
+Este é o setup que uso para programar no **VS Code conectado ao WSL2** e, de vez em quando, no **Codex App do Windows**. Também tenho um perfil opcional para **Claude Code no WSL2**, com memória independente. As skills ficam disponíveis para o usuário em todos os projetos. No dia a dia, peço o trabalho pelo chat.
 
 [Baixar o ZIP](https://github.com/guilhermehpmoraes/skills-bundle/archive/refs/heads/main.zip) · [Instalar](#instalação) · [Ver as 24 skills](#as-24-skills) · [Verificar e atualizar](#verificação-e-atualização)
 
 | Ambiente | Skills do bundle | Memória | Navegador |
 |---|---:|---|---|
-| VS Code no WSL2 | **24** | AI Memory por projeto | Edge do Windows via WSL |
+| Codex no VS Code/WSL2 | **24** | AI Memory por projeto | Edge do Windows via WSL |
+| Claude Code no VS Code/WSL2 | **24** | AI Memory em banco separado | Edge do Windows via WSL |
 | Windows nativo | **21** | Memória nativa do Codex | Edge do Windows |
 
 > [!IMPORTANT]
@@ -60,6 +61,33 @@ Uma forma de testar pelo chat, em um repositório de exemplo, é pedir
 > Investigue separadamente um problema de paginação na API e uma inconsistência visual da tela. Use os subagentes do Superpowers quando fizer sentido. Não edite arquivos. Mostre os achados e diga quais modelos conseguiu selecionar.
 
 Para tarefas comuns, fale normalmente. Por exemplo, “Corrige o cálculo do total e cria um teste de regressão” ou “Melhora a leitura desse formulário no celular e testa o envio”.
+
+## Claude Code no WSL2 (opcional)
+
+O perfil usa as mesmas 24 skills do WSL2, sem alterar as skills instaladas no Codex. O Superpowers é instalado separadamente pelo [marketplace oficial do projeto](https://github.com/obra/superpowers-marketplace), para usar as ferramentas e modelos do próprio Claude.
+
+1. Instale primeiro o bundle do Codex no Windows, de modo que o Node e o Playwright do Windows estejam disponíveis.
+2. Abra a extensão Claude Code na janela remota do VS Code e conclua seu login. Respeite as políticas da conta de trabalho e as permissões de plugins da organização.
+3. Execute **`Instalar-Claude.cmd`** com dois cliques. Esse instalador atua somente no perfil do Claude no WSL.
+4. Abra uma nova conversa do Claude Code e use o chat normalmente.
+
+Quem quiser instalar os dois perfis de uma vez, escolher a distribuição ou verificar uma instalação pode usar o PowerShell.
+
+~~~powershell
+# Windows e WSL: Codex + Claude Code
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Claude -Distro archlinux
+
+# Só Claude, quando o bundle do Windows já estiver instalado
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -ClaudeOnly -Distro archlinux
+
+# Simulação ou verificação dos dois perfis
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Claude -Distro archlinux -Simulate
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Claude -Distro archlinux -Check
+~~~
+
+As nove skills adaptadas são instaladas em `~/.claude/skills`. O instalador integra as mesmas regras de desenvolvimento ao `~/.claude/CLAUDE.md`, substituindo a seção Git Flow com esse título, e preserva as outras configurações em `~/.claude/settings.json`. As versões anteriores dos arquivos e skills substituídos ficam em `~/.claude/backups/skills-bundle-<data-hora>`. As skills e plugins corporativos existentes continuam disponíveis conforme as permissões da organização.
+
+**Memória separada.** O Claude usa `~/.local/share/claude-ai-memory` e o Codex usa `~/.local/share/codex-ai-memory`. Os bancos são independentes, inclusive quando os agentes trabalham no mesmo repositório. O perfil do Claude desativa a memória automática nativa para usar o AI Memory local e nunca importa as conversas ou notas do Codex. A leitura dessas notas durante conversas segue a política de dados da organização.
 
 ## As 24 skills
 
@@ -116,7 +144,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Simulate
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Check
 ```
 
-Para atualizar, baixe a nova versão ou execute `git pull --ff-only` no clone e repita a instalação. Pastas das skills de mesmo nome podem ser substituídas por inteiro. Para guardar personalizações, edite seu próprio fork.
+Para atualizar, baixe a nova versão ou execute `git pull --ff-only` no clone e repita a instalação. Se usa também o Claude, acrescente `-Claude` ao atualizar e verificar os dois perfis. Pastas das skills de mesmo nome podem ser substituídas por inteiro. Para guardar personalizações, edite seu próprio fork.
 
 **Backup e reversão.** Em cada sistema, o instalador move os destinos locais substituídos para `~/.codex/backups/skills-bundle-<data-hora>/`, mantendo os caminhos relativos à pasta do usuário. Confira o caminho exibido. Para desfazer, compare as versões, recupere os arquivos anteriores e remova somente as skills acrescentadas pelo bundle. Se os arquivos globais forem novos, retire o bloco entre os marcadores `codex-dev-bundle`, as regras de Git Flow adicionadas e os ajustes de memória. O plugin é gerenciado separadamente em Plugins do Codex. As notas do AI Memory ficam fora do backup. Não publique backups de perfil.
 
