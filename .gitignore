@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+node_modules/
+.env
+.env.*
+*.exe
+*.zip
+*.tar.gz
+*.tgz
+.vscode/
+.DS_Store
+.auth/
+*.log
+/auth.json
+/config.toml
+/.codex/

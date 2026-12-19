@@ -1,0 +1,3 @@
+interface:
+  display_name: "RTK"
+  short_description: "Reduz saídas longas de comandos de desenvolvimento"

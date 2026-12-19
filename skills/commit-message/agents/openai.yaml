@@ -1,0 +1,4 @@
+interface:
+  display_name: "Commit Message"
+  short_description: "Create logical gitmoji Conventional Commits"
+  default_prompt: "Use $commit-message to commit all local changes in logical groups with gitmoji Conventional Commits."
