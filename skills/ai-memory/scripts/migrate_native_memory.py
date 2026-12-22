@@ -9,7 +9,7 @@ import sys
 import threading
 from pathlib import Path
 from typing import NamedTuple
-from notas import rpc
+from notas import GLOBAL_PROJECT, global_scope, is_missing_page_error, rpc
 
 
 AGENT_LABEL = "Codex"
@@ -27,29 +27,86 @@ class ImportPage(NamedTuple):
     source_digest: str
 
 
+def discover_sources(agent=None, home=None):
+    """Find this agent's global native memory roots without crossing profiles."""
+    agent = agent or AGENT_LABEL
+    home = Path(home or Path.home()).expanduser().resolve()
+    if agent == "Codex":
+        codex_home = Path(os.environ.get("CODEX_HOME") or home / ".codex").expanduser()
+        return [path for path in (codex_home / "memories", codex_home / "memories_v2")
+                if path.is_dir() and not path.is_symlink()]
+
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude").expanduser()
+    sources = []
+    user_memory = config / "CLAUDE.md"
+    if user_memory.is_file() and not user_memory.is_symlink():
+        sources.append(user_memory)
+
+    projects = config / "projects"
+    if projects.is_dir() and not projects.is_symlink():
+        for project in sorted(projects.iterdir()):
+            if project.is_symlink():
+                continue
+            memory = project / "memory"
+            if memory.is_dir() and not memory.is_symlink():
+                sources.append(memory)
+
+    for settings_path in (config / "settings.json", config / "settings.local.json"):
+        if not settings_path.is_file() or settings_path.is_symlink():
+            continue
+        try:
+            settings = json.loads(settings_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        custom = settings.get("autoMemoryDirectory") if isinstance(settings, dict) else None
+        if isinstance(custom, str) and custom.strip():
+            memory = Path(custom).expanduser()
+            if memory.is_dir() and not memory.is_symlink():
+                sources.append(memory)
+
+    unique = []
+    seen = set()
+    for source in sources:
+        resolved = source.resolve()
+        if resolved not in seen:
+            seen.add(resolved)
+            unique.append(resolved)
+    return unique
+
+
 def build_plan(sources, include=None):
-    """Read Markdown files from explicitly selected native memory directories."""
+    """Read Markdown files from native memory directories or individual files."""
     patterns = include or []
     pages = []
     seen = set()
     data_dir = (Path.home() / ".local" / "share" / DATA_DIR_NAME).resolve()
 
     for raw_source in sources:
-        source = Path(raw_source).expanduser().resolve()
-        if not source.is_dir():
-            raise ValueError(f"A pasta de memória não existe: {raw_source}")
+        raw_path = Path(raw_source).expanduser()
+        if raw_path.is_symlink():
+            raise ValueError(f"A origem não pode ser um link simbólico: {raw_source}")
+        source = raw_path.resolve()
+        if not source.exists() or not (source.is_dir() or source.is_file()):
+            raise ValueError(f"A origem da memória não existe: {raw_source}")
         if source == data_dir or data_dir in source.parents or source in data_dir.parents:
             raise ValueError("A origem não pode conter nem estar dentro do banco do AI Memory.")
 
-        for current, directories, filenames in os.walk(source, followlinks=False):
-            current_path = Path(current)
-            directories[:] = sorted(name for name in directories
-                                    if not (current_path / name).is_symlink())
-            for filename in sorted(filenames):
+        if source.is_file():
+            candidates = [(source.parent, [source.name])]
+        else:
+            candidates = []
+            for current, directories, filenames in os.walk(source, followlinks=False):
+                current_path = Path(current)
+                directories[:] = sorted(name for name in directories
+                                        if not (current_path / name).is_symlink())
+                candidates.append((current_path, sorted(filenames)))
+
+        for current_path, filenames in candidates:
+            for filename in filenames:
                 path = current_path / filename
                 if path.is_symlink() or path.suffix.lower() != ".md":
                     continue
-                relative = path.relative_to(source).as_posix()
+                relative = path.name if source.is_file() else path.relative_to(source).as_posix()
                 if patterns and not any(fnmatch.fnmatchcase(relative, pattern) for pattern in patterns):
                     continue
                 identity = str(path.resolve())
@@ -63,20 +120,20 @@ def build_plan(sources, include=None):
                     continue
                 if len(original) > MAX_FILE_CHARS:
                     raise ValueError(f"Arquivo excede {MAX_FILE_CHARS} caracteres: {relative}")
-                content_key = (relative, hashlib.sha256(original.encode("utf-8")).hexdigest())
-                if content_key in seen:
-                    continue
                 if len(pages) >= MAX_FILES:
                     raise ValueError(f"A origem excede o limite de {MAX_FILES} arquivos Markdown.")
                 seen.add(identity)
-                seen.add(content_key)
 
                 source_key = f"{DATA_DIR_NAME}\0{source}\0{relative}".encode("utf-8")
                 key = hashlib.sha256(source_key).hexdigest()[:32]
                 source_digest = hashlib.sha256(original.encode("utf-8")).hexdigest()
                 title = f"# Memória nativa importada: {Path(relative).name}"
+                try:
+                    origin = "~/" + path.relative_to(Path.home()).as_posix()
+                except ValueError:
+                    origin = str(path)
                 body = (f"{title}\n\nAgente de origem: {AGENT_LABEL}\n"
-                        f"Arquivo de origem: `{relative}`\n"
+                        f"Arquivo de origem: `{origin}`\n"
                         f"SHA-256 da origem: `{source_digest}`\n\n---\n\n{original.rstrip()}\n")
                 pages.append(ImportPage(source, relative, f"notes/native-{key}.md", body, source_digest))
 
@@ -104,6 +161,10 @@ def page_is_unchanged(existing, page):
     return normalize(existing) == normalize(page.body)
 
 
+def source_file(page):
+    return page.source if page.source.is_file() else page.source / page.source_relative
+
+
 def call_tool(process, name, arguments, request_id):
     result = rpc(process, "tools/call", {"name": name, "arguments": arguments}, request_id)
     if result.get("isError"):
@@ -112,19 +173,24 @@ def call_tool(process, name, arguments, request_id):
 
 
 def imported_body(process, page_path, scope, request_id):
-    result = rpc(process, "tools/call", {
-        "name": "memory_read_page",
-        "arguments": scope | {"path": page_path, "max_chars": 64_000},
-    }, request_id)
+    try:
+        result = rpc(process, "tools/call", {
+            "name": "memory_read_page",
+            "arguments": scope | {"path": page_path, "max_chars": 64_000},
+        }, request_id)
+    except RuntimeError as error:
+        if is_missing_page_error(error):
+            return None
+        raise
     if result.get("isError"):
         message = result_text(result)
-        if "not found" in message.casefold() or "não encontrada" in message.casefold():
+        if is_missing_page_error(message):
             return None
         raise RuntimeError(message or "Não foi possível conferir a página existente.")
     return result_payload(result).get("body")
 
 
-def apply_plan(pages, root):
+def apply_plan(pages):
     """Write pages through MCP with create-only semantics; never open AI Memory's DB."""
     os.umask(0o077)
     data = Path.home() / ".local" / "share" / DATA_DIR_NAME
@@ -138,8 +204,7 @@ def apply_plan(pages, root):
         subprocess.run([exe, "--data-dir", data, "init"], cwd=data, env=env,
                        check=True, timeout=30, stdout=subprocess.DEVNULL)
 
-    project_hash = hashlib.sha256(str(root).encode("utf-8")).hexdigest()[:24]
-    scope = {"workspace": WORKSPACE, "project": "repo-" + project_hash}
+    scope = global_scope()
     imported = 0
     unchanged = 0
     with subprocess.Popen([exe, "--data-dir", data, "serve", "--transport", "stdio", "--no-watcher"],
@@ -180,9 +245,9 @@ def apply_plan(pages, root):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Migra arquivos Markdown da memória nativa para o AI Memory local.")
-    parser.add_argument("--source", action="append", required=True,
-                        help="Pasta nativa selecionada; pode ser usada mais de uma vez.")
+    parser = argparse.ArgumentParser(description="Migra a memória nativa global para o AI Memory local do agente ativo.")
+    parser.add_argument("--source", action="append", default=[],
+                        help="Origem adicional; por padrão, descobre todas as memórias globais conhecidas.")
     parser.add_argument("--include", action="append", default=[],
                         help="Padrão relativo opcional, como MEMORY.md ou rollout_summaries/*.md.")
     parser.add_argument("--apply", action="store_true", help="Grava as páginas após montar o plano.")
@@ -190,23 +255,26 @@ def main():
     if os.name != "posix":
         raise ValueError("Execute no WSL2, onde o AI Memory deste perfil está instalado.")
 
-    pages = build_plan(args.source, args.include)
-    if not pages:
-        print("Nenhum arquivo Markdown com conteúdo correspondeu às origens selecionadas.")
+    sources = discover_sources() + [Path(source) for source in args.source]
+    if not sources:
+        print(f"Nenhuma origem de memória nativa foi encontrada para {AGENT_LABEL}.")
         return
-    print(f"Plano para {AGENT_LABEL}: {len(pages)} arquivos Markdown no projeto atual.")
+    pages = build_plan(sources, args.include)
+    if not pages:
+        print("Nenhum arquivo Markdown com conteúdo correspondeu às origens encontradas.")
+        return
+    print(f"Plano para {AGENT_LABEL}: {len(pages)} arquivos Markdown na memória global.")
     for page in pages:
-        print(f"  {page.source.name}/{page.source_relative} -> {page.path}")
+        try:
+            origin = "~/" + source_file(page).relative_to(Path.home()).as_posix()
+        except ValueError:
+            origin = str(source_file(page))
+        print(f"  {origin} -> {page.path}")
     if not args.apply:
         print("Prévia somente; nada foi gravado. Acrescente --apply para importar.")
         return
 
-    root = Path.cwd().resolve()
-    for folder in (root, *root.parents):
-        if (folder / ".git").exists():
-            root = folder
-            break
-    imported, unchanged = apply_plan(pages, root)
+    imported, unchanged = apply_plan(pages)
     print(f"Migração concluída: {imported} novas páginas, {unchanged} já importadas.")
 
 

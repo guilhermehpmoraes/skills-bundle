@@ -89,33 +89,22 @@ As nove skills adaptadas são instaladas em `~/.claude/skills`. O instalador int
 
 **Memória separada.** O Claude usa `~/.local/share/claude-ai-memory` e o Codex usa `~/.local/share/codex-ai-memory`. Os bancos são independentes, inclusive quando os agentes trabalham no mesmo repositório. O perfil do Claude desativa a memória automática nativa para usar o AI Memory local e nunca importa as conversas ou notas do Codex. A leitura dessas notas durante conversas segue a política de dados da organização.
 
-### Migrar uma memória nativa existente
+### Migrar toda a memória nativa
 
-Se você já usava a memória nativa no WSL, o bundle inclui uma migração de Markdown para não começar com o AI Memory vazio. Ela é opcional e explícita: peça pelo chat para migrar a memória do Codex ou do Claude para o projeto atual. A skill mostra primeiro uma prévia e, com esse pedido de migração, grava no banco do agente ativo. Os arquivos nativos ficam intactos. O instalador não importa dados automaticamente.
+No chat, basta pedir uma destas opções:
 
-- **Codex no WSL:** as origens padrão ficam em `${CODEX_HOME:-$HOME/.codex}/memories` e `${CODEX_HOME:-$HOME/.codex}/memories_v2`. A memória do Codex pode misturar projetos; selecione só as notas do repositório atual. A skill não importa JSONL nem histórico bruto de conversa.
-- **Claude Code no WSL:** use a pasta `memory` daquele repositório em `~/.claude/projects/<project>/memory`, ou o destino personalizado de `autoMemoryDirectory`. O `MEMORY.md` e os arquivos de tópicos vão para o banco do Claude.
-- **Windows nativo:** o Codex continua com sua memória nativa, conforme o perfil deste bundle. Essa migração cobre os perfis WSL onde o bundle usa AI Memory.
+> Migre todas as memórias do Claude.
 
-Exemplos de pedidos pelo chat:
+> Migre todas as memórias do Codex.
 
-> Migra para o AI Memory do Codex as notas nativas deste repositório no WSL. Mostra a prévia, importa só o que pertence a este projeto e mantém a origem.
+A skill do agente mencionado descobre as origens conhecidas, prepara a migração e a conclui no mesmo pedido. Não é necessário escolher pastas nem rodar comandos manualmente. Ela lista a quantidade de arquivos que encontrou e o resultado da migração. O pedido cita um único agente por vez; nunca cruza dados do Codex e do Claude.
 
-> Migra o auto memory nativo do Claude deste projeto para o AI Memory do Claude, sem misturar com o Codex.
+- **Codex no WSL:** importa todos os arquivos Markdown encontrados em `${CODEX_HOME:-$HOME/.codex}/memories` e `memories_v2`, inclusive notas de vários projetos. Os arquivos ficam intactos. Arquivos JSONL de sessões e histórico bruto não são importados.
+- **Claude Code no WSL:** importa o `~/.claude/CLAUDE.md`, todas as pastas padrão `~/.claude/projects/*/memory` e um `autoMemoryDirectory` definido nas configurações globais do Claude. Locais personalizados configurados somente dentro de projetos podem ser acrescentados pela skill quando forem encontrados durante a descoberta.
+- **Acesso em qualquer projeto:** a importação fica numa coleção global do agente. As notas que surgirem depois continuam separadas por repositório; a skill consulta as notas do projeto e a coleção global.
+- **Isolamento:** Codex e Claude têm bancos AI Memory separados. O Codex nativo do Windows continua independente. A migração copia o estado atual; gravações futuras na memória nativa não sincronizam automaticamente.
 
-Se preferir executar o auxiliar diretamente, rode a partir da raiz do repositório de destino. `--source` pode ser repetido no Codex para passar as pastas existentes; `--include` filtra por caminho relativo quando a origem reúne vários projetos. Sem `--apply`, nada é gravado.
-
-~~~bash
-# Claude Code: use a pasta memory do projeto atual
-python3 -B "$HOME/.claude/skills/ai-memory/scripts/migrate_native_memory.py" \
-  --source "$HOME/.claude/projects/<project>/memory"
-
-# Depois de conferir a prévia, repita com --apply para importar
-python3 -B "$HOME/.claude/skills/ai-memory/scripts/migrate_native_memory.py" \
-  --source "$HOME/.claude/projects/<project>/memory" --apply
-~~~
-
-Cada nota importada recebe um destino estável em `notes/`. Repetir a migração não grava de novo as notas idênticas; se uma página de destino mudou, o script para e pede revisão em vez de sobrescrever. Uma pasta personalizada do Claude deve ser passada como `--source` depois de confirmar que pertence ao projeto atual.
+As páginas importadas recebem destinos estáveis. Repetir a migração deixa páginas idênticas intactas. Se uma página de destino divergir da origem, a skill aponta o conflito e não sobrescreve nem remove conteúdo ocultado. O instalador não migra memórias sozinho.
 
 ## As 24 skills
 
@@ -156,7 +145,7 @@ O [Superpowers](https://github.com/obra/superpowers) é o único orquestrador. O
 
 - As skills locais vão para `~/.agents/skills` de cada ambiente. As duas de Git ficam em `~/.codex/skills` no Linux. O Superpowers vem do catálogo oficial do Codex. A cópia em `vendor/` serve para consulta da versão 7.1.0. Não copie essa pasta para as skills globais. O catálogo pode entregar uma versão mais nova.
 - O instalador mescla as instruções em `~/.codex/AGENTS.md` e ajusta as opções de memória de `~/.codex/config.toml`. Preserva o modelo principal, opções alheias e instruções fora do bloco gerenciado. [Perfil Windows](profiles/windows/instructions.md) · [Perfil WSL](profiles/wsl/instructions.md).
-- A memória nativa fica ativa no Windows. No WSL, a geração e a consulta de memória nativa ficam desligadas. O AI Memory registra notas em `~/.local/share/codex-ai-memory` quando o agente usa a skill e tem permissão. Não importa sessões antigas nem abre uma porta de rede. Mudar a pasta ou worktree pode mudar a coleção.
+- A memória nativa do Codex fica ativa no Windows. No WSL, a geração e consulta nativas ficam desligadas no perfil Codex instalado pelo bundle. O AI Memory registra notas de projeto em `~/.local/share/codex-ai-memory` e mantém uma coleção global separada para memória nativa migrada. Não importa sessões antigas nem abre uma porta de rede. Mudar a pasta ou worktree pode mudar a coleção de notas do projeto.
 - O Playwright no WSL usa o Node e o Edge do Windows. A aplicação Linux deve estar acessível pelo Windows via `localhost`. Use dados fictícios para testes.
 - Os downloads do [manifesto](artifacts.json) são conferidos por SHA-256. O repositório não contém credenciais, histórico, notas pessoais, binários pré-compilados ou a pasta `node_modules`. Veja as [origens, versões e licenças](SOURCES.md).
 
