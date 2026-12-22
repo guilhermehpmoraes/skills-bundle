@@ -89,6 +89,34 @@ As nove skills adaptadas são instaladas em `~/.claude/skills`. O instalador int
 
 **Memória separada.** O Claude usa `~/.local/share/claude-ai-memory` e o Codex usa `~/.local/share/codex-ai-memory`. Os bancos são independentes, inclusive quando os agentes trabalham no mesmo repositório. O perfil do Claude desativa a memória automática nativa para usar o AI Memory local e nunca importa as conversas ou notas do Codex. A leitura dessas notas durante conversas segue a política de dados da organização.
 
+### Migrar uma memória nativa existente
+
+Se você já usava a memória nativa no WSL, o bundle inclui uma migração de Markdown para não começar com o AI Memory vazio. Ela é opcional e explícita: peça pelo chat para migrar a memória do Codex ou do Claude para o projeto atual. A skill mostra primeiro uma prévia e, com esse pedido de migração, grava no banco do agente ativo. Os arquivos nativos ficam intactos. O instalador não importa dados automaticamente.
+
+- **Codex no WSL:** as origens padrão ficam em `${CODEX_HOME:-$HOME/.codex}/memories` e `${CODEX_HOME:-$HOME/.codex}/memories_v2`. A memória do Codex pode misturar projetos; selecione só as notas do repositório atual. A skill não importa JSONL nem histórico bruto de conversa.
+- **Claude Code no WSL:** use a pasta `memory` daquele repositório em `~/.claude/projects/<project>/memory`, ou o destino personalizado de `autoMemoryDirectory`. O `MEMORY.md` e os arquivos de tópicos vão para o banco do Claude.
+- **Windows nativo:** o Codex continua com sua memória nativa, conforme o perfil deste bundle. Essa migração cobre os perfis WSL onde o bundle usa AI Memory.
+
+Exemplos de pedidos pelo chat:
+
+> Migra para o AI Memory do Codex as notas nativas deste repositório no WSL. Mostra a prévia, importa só o que pertence a este projeto e mantém a origem.
+
+> Migra o auto memory nativo do Claude deste projeto para o AI Memory do Claude, sem misturar com o Codex.
+
+Se preferir executar o auxiliar diretamente, rode a partir da raiz do repositório de destino. `--source` pode ser repetido no Codex para passar as pastas existentes; `--include` filtra por caminho relativo quando a origem reúne vários projetos. Sem `--apply`, nada é gravado.
+
+~~~bash
+# Claude Code: use a pasta memory do projeto atual
+python3 -B "$HOME/.claude/skills/ai-memory/scripts/migrate_native_memory.py" \
+  --source "$HOME/.claude/projects/<project>/memory"
+
+# Depois de conferir a prévia, repita com --apply para importar
+python3 -B "$HOME/.claude/skills/ai-memory/scripts/migrate_native_memory.py" \
+  --source "$HOME/.claude/projects/<project>/memory" --apply
+~~~
+
+Cada nota importada recebe um destino estável em `notes/`. Repetir a migração não grava de novo as notas idênticas; se uma página de destino mudou, o script para e pede revisão em vez de sobrescrever. Uma pasta personalizada do Claude deve ser passada como `--source` depois de confirmar que pertence ao projeto atual.
+
 ## As 24 skills
 
 ### Superpowers · 15 nos dois ambientes

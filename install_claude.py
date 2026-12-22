@@ -66,12 +66,24 @@ def adapt(stage):
                 adapted = adapted.replace('codex-ai-memory', 'claude-ai-memory')
             if adapted != source:
                 md.write_text(adapted, encoding='utf-8', newline='\n')
-    memory = stage/'ai-memory/scripts/notas.py'
+    scripts = stage/'ai-memory/scripts'
+    memory = scripts/'notas.py'
+    migrator = scripts/'migrate_native_memory.py'
     text = memory.read_text(encoding='utf-8')
+    migration = migrator.read_text(encoding='utf-8')
     if '"codex-ai-memory"' not in text or '"codex-dev"' not in text:
         raise ValueError('Revise a integração nova do AI Memory antes de preparar o Claude.')
+    if ('DATA_DIR_NAME = "codex-ai-memory"' not in migration or
+            'WORKSPACE = "codex-dev"' not in migration or
+            'AGENT_LABEL = "Codex"' not in migration):
+        raise ValueError('Revise a migração de memória antes de preparar o Claude.')
     memory.write_text(text.replace('"codex-ai-memory"', '"claude-ai-memory"')
                       .replace('"codex-dev"', '"claude-dev"'), encoding='utf-8', newline='\n')
+    migrator.write_text(migration.replace('DATA_DIR_NAME = "codex-ai-memory"',
+                                          'DATA_DIR_NAME = "claude-ai-memory"')
+                        .replace('WORKSPACE = "codex-dev"', 'WORKSPACE = "claude-dev"')
+                        .replace('AGENT_LABEL = "Codex"', 'AGENT_LABEL = "Claude Code"'),
+                        encoding='utf-8', newline='\n')
 
 
 def plugin_list(exe):
@@ -137,6 +149,12 @@ def check(home, exe, simulate=False):
     script = (skills/'ai-memory/scripts/notas.py').read_text(encoding='utf-8')
     if '"claude-ai-memory"' not in script or '"codex-ai-memory"' in script:
         raise ValueError('Banco de memória do Claude não está separado.')
+    migration = (skills/'ai-memory/scripts/migrate_native_memory.py').read_text(encoding='utf-8')
+    if ('DATA_DIR_NAME = "claude-ai-memory"' not in migration or
+            'WORKSPACE = "claude-dev"' not in migration or
+            'AGENT_LABEL = "Claude Code"' not in migration or
+            'codex-ai-memory' in migration or 'codex-dev' in migration):
+        raise ValueError('Migração de memória do Claude não está separada.')
     if json.loads((home/'.claude/settings.json').read_text(encoding='utf-8')).get('autoMemoryEnabled') is not False:
         raise ValueError('A memória automática nativa do Claude está ativa.')
     if 'Desenvolvimento com Claude Code' not in (home/'.claude/CLAUDE.md').read_text(encoding='utf-8'):

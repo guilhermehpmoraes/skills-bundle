@@ -35,6 +35,8 @@ class ClaudeProfile(unittest.TestCase):
             memory.mkdir()
             original = install.ROOT/'skills/ai-memory/scripts/notas.py'
             (memory/'notas.py').write_bytes(original.read_bytes())
+            migrator = install.ROOT/'skills/ai-memory/scripts/migrate_native_memory.py'
+            (memory/'migrate_native_memory.py').write_bytes(migrator.read_bytes())
             claude.adapt(stage)
             for name in claude.CLAUDE_SKILLS:
                 md = (stage/name/'SKILL.md').read_text(encoding='utf-8')
@@ -44,6 +46,13 @@ class ClaudeProfile(unittest.TestCase):
             self.assertIn('"claude-ai-memory"', text)
             self.assertNotIn('"codex-ai-memory"', text)
             self.assertIn('"codex-ai-memory"', original.read_text(encoding='utf-8'))
+            adapted = (memory/'migrate_native_memory.py').read_text(encoding='utf-8')
+            self.assertIn('"claude-ai-memory"', adapted)
+            self.assertNotIn('"codex-ai-memory"', adapted)
+            self.assertIn('"claude-dev"', adapted)
+            self.assertNotIn('"codex-dev"', adapted)
+            self.assertIn('AGENT_LABEL = "Claude Code"', adapted)
+            self.assertIn('AGENT_LABEL = "Codex"', migrator.read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':
