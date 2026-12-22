@@ -4,6 +4,7 @@ import fnmatch
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -158,7 +159,16 @@ def result_payload(result):
 
 def page_is_unchanged(existing, page):
     normalize = lambda body: body.replace("\r\n", "\n").rstrip("\n")
-    return normalize(existing) == normalize(page.body)
+    stored = normalize(existing)
+    original = normalize(page.body)
+    if stored == original:
+        return True
+    marker = "[REDACTED]"
+    if marker not in stored:
+        return False
+    parts = stored.split(marker)
+    pattern = r"[^\r\n]+?".join(re.escape(part) for part in parts)
+    return re.fullmatch(pattern, original) is not None
 
 
 def source_file(page):
