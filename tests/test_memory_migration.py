@@ -165,10 +165,11 @@ class NativeMemoryMigration(unittest.TestCase):
         body = ('# Imported\nCredential file: /home/dev/.ssh/key\n'
                 'Header: Bearer example-secret\nKeep this note.\n')
         page = migration.ImportPage(Path('/source'), 'MEMORY.md', 'notes/native-id.md', body, 'abc')
-        redacted = body.replace('/home/dev/.ssh/key', '[REDACTED]')
-        redacted = redacted.replace('Bearer example-secret', '[REDACTED]')
+        redacted = body.replace('/home/dev/.ssh/key', '[REDACTED:credential_path]')
+        redacted = redacted.replace('Bearer example-secret', '[REDACTED:bearer_token]')
 
         self.assertTrue(migration.page_is_unchanged(redacted, page))
+        self.assertTrue(migration.page_is_unchanged(body.replace('/home/dev/.ssh/key', '[REDACTED]'), page))
         self.assertFalse(migration.page_is_unchanged(redacted.replace('Keep this note.', 'Altered note.'), page))
 
     def test_plan_skips_symlinked_files(self):

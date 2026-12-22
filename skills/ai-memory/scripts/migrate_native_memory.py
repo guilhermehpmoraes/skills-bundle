@@ -163,10 +163,10 @@ def page_is_unchanged(existing, page):
     original = normalize(page.body)
     if stored == original:
         return True
-    marker = "[REDACTED]"
-    if marker not in stored:
+    marker = r"\[REDACTED(?::[A-Za-z0-9_-]+)?\]"
+    if not re.search(marker, stored, flags=re.IGNORECASE):
         return False
-    parts = stored.split(marker)
+    parts = re.split(marker, stored, flags=re.IGNORECASE)
     pattern = r"[^\r\n]+?".join(re.escape(part) for part in parts)
     return re.fullmatch(pattern, original) is not None
 

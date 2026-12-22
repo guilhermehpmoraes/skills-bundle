@@ -104,7 +104,7 @@ A skill do agente mencionado descobre as origens conhecidas, prepara a migraçã
 - **Acesso em qualquer projeto:** a importação fica numa coleção global do agente. As notas que surgirem depois continuam separadas por repositório; a skill consulta as notas do projeto e a coleção global.
 - **Isolamento:** Codex e Claude têm bancos AI Memory separados. O Codex nativo do Windows continua independente. A migração copia o estado atual; gravações futuras na memória nativa não sincronizam automaticamente.
 
-As páginas importadas recebem destinos estáveis. Repetir a migração deixa páginas idênticas intactas. Se o AI Memory tiver trocado um trecho por `[REDACTED]`, a skill considera a página já importada somente quando todo o texto visível corresponde à origem. Outras diferenças são reportadas como conflito; a skill não sobrescreve nem tenta recuperar conteúdo ocultado. O instalador não migra memórias sozinho.
+As páginas importadas recebem destinos estáveis. Repetir a migração deixa páginas idênticas intactas. Se o AI Memory tiver trocado um trecho por `[REDACTED]` ou por um marcador tipado, como `[REDACTED:credential_path]`, a skill considera a página já importada somente quando todo o texto visível corresponde à origem. Outras diferenças são reportadas como conflito; a skill não sobrescreve nem tenta recuperar conteúdo ocultado. O instalador não migra memórias sozinho.
 
 ## As 24 skills
 
