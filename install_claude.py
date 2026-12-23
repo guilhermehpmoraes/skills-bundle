@@ -1,4 +1,4 @@
-"""Install the WSL bundle's skills for Claude Code, with separate project memory."""
+"""Install the WSL bundle's skills for Claude Code with native memory enabled."""
 import argparse
 import json
 import os
@@ -36,8 +36,6 @@ def instructions(text):
     block_start = result.index(bundle.BEGIN)
     block_end = result.index(bundle.END) + len(bundle.END)
     block = result[block_start:block_end].replace('Desenvolvimento com Codex', 'Desenvolvimento com Claude Code')
-    block = block.replace('Respeite pedidos de não registrar.',
-                          'Respeite pedidos de não registrar. Use apenas o banco local do Claude (~/.local/share/claude-ai-memory), separado do Codex. Respeite as políticas de dados da organização.')
     return result[:block_start] + block + result[block_end:]
 
 
@@ -45,12 +43,12 @@ def settings(text):
     data = json.loads(text) if text.strip() else {}
     if not isinstance(data, dict):
         raise ValueError('settings.json do Claude precisa ser um objeto JSON.')
-    data['autoMemoryEnabled'] = False
+    data['autoMemoryEnabled'] = True
     return json.dumps(data, ensure_ascii=False, indent=2) + '\n'
 
 
 def adapt(stage):
-    """Adjust only host-specific paths and the memory store, not skill workflows."""
+    """Adjust only host-specific paths, not skill workflows."""
     for name in CLAUDE_SKILLS:
         folder = stage/name
         for md in folder.rglob('*.md'):
@@ -62,28 +60,8 @@ def adapt(stage):
                 # A Claude skill can preauthorize Bash commands via allowed-tools.
                 # Keep the caller's existing permission rules in force.
                 adapted = re.sub(r'(?m)^allowed-tools:[^\n]*\n', '', adapted)
-            if name == 'ai-memory':
-                adapted = adapted.replace('codex-ai-memory', 'claude-ai-memory')
             if adapted != source:
                 md.write_text(adapted, encoding='utf-8', newline='\n')
-    scripts = stage/'ai-memory/scripts'
-    memory = scripts/'notas.py'
-    migrator = scripts/'migrate_native_memory.py'
-    text = memory.read_text(encoding='utf-8')
-    migration = migrator.read_text(encoding='utf-8')
-    if '"codex-ai-memory"' not in text or '"codex-dev"' not in text:
-        raise ValueError('Revise a integração nova do AI Memory antes de preparar o Claude.')
-    if ('DATA_DIR_NAME = "codex-ai-memory"' not in migration or
-            'WORKSPACE = "codex-dev"' not in migration or
-            'AGENT_LABEL = "Codex"' not in migration):
-        raise ValueError('Revise a migração de memória antes de preparar o Claude.')
-    memory.write_text(text.replace('"codex-ai-memory"', '"claude-ai-memory"')
-                      .replace('"codex-dev"', '"claude-dev"'), encoding='utf-8', newline='\n')
-    migrator.write_text(migration.replace('DATA_DIR_NAME = "codex-ai-memory"',
-                                          'DATA_DIR_NAME = "claude-ai-memory"')
-                        .replace('WORKSPACE = "codex-dev"', 'WORKSPACE = "claude-dev"')
-                        .replace('AGENT_LABEL = "Codex"', 'AGENT_LABEL = "Claude Code"'),
-                        encoding='utf-8', newline='\n')
 
 
 def plugin_list(exe):
@@ -138,6 +116,7 @@ def prepare(home, stage, cache, windows_home):
     adapt(stage)
     bundle.smoke(stage, 'wsl')
     changes += [(stage/name, home/'.claude/skills'/name) for name in CLAUDE_SKILLS]
+    changes.append((None, home/'.claude/skills'/'ai-memory'))
     return changes
 
 
@@ -146,24 +125,17 @@ def check(home, exe, simulate=False):
     for name in CLAUDE_SKILLS:
         if not (skills/name/'SKILL.md').is_file():
             raise ValueError('Skill ausente no Claude: '+name)
-    script = (skills/'ai-memory/scripts/notas.py').read_text(encoding='utf-8')
-    if '"claude-ai-memory"' not in script or '"codex-ai-memory"' in script:
-        raise ValueError('Banco de memória do Claude não está separado.')
-    migration = (skills/'ai-memory/scripts/migrate_native_memory.py').read_text(encoding='utf-8')
-    if ('DATA_DIR_NAME = "claude-ai-memory"' not in migration or
-            'WORKSPACE = "claude-dev"' not in migration or
-            'AGENT_LABEL = "Claude Code"' not in migration or
-            'codex-ai-memory' in migration or 'codex-dev' in migration):
-        raise ValueError('Migração de memória do Claude não está separada.')
-    if json.loads((home/'.claude/settings.json').read_text(encoding='utf-8')).get('autoMemoryEnabled') is not False:
-        raise ValueError('A memória automática nativa do Claude está ativa.')
+    if (skills/'ai-memory').exists():
+        raise ValueError('A skill AI Memory ainda está instalada no Claude.')
+    if json.loads((home/'.claude/settings.json').read_text(encoding='utf-8')).get('autoMemoryEnabled') is not True:
+        raise ValueError('A memória automática nativa do Claude está desativada.')
     if 'Desenvolvimento com Claude Code' not in (home/'.claude/CLAUDE.md').read_text(encoding='utf-8'):
         raise ValueError('Perfil global do Claude ausente.')
     modules = bundle.SUPERPOWERS if simulate else plugin_ready(exe)
     duplicates = [s for s in modules if (skills/s/'SKILL.md').exists()]
     if duplicates:
         raise ValueError('Skills Superpowers duplicadas em ~/.claude/skills: '+ ', '.join(duplicates))
-    print(f'  {len(CLAUDE_SKILLS)} skills locais e {len(modules)} skills Superpowers; memória independente.')
+    print(f'  {len(CLAUDE_SKILLS)} skills locais e {len(modules)} skills Superpowers; auto memory nativa ativa.')
     if not simulate:
         bundle.smoke(skills, 'wsl')
 

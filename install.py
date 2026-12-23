@@ -31,7 +31,7 @@ PLUGIN = 'superpowers@openai-curated-remote'
 
 def names(target):
     shared = ['caveman', 'ponytail', 'rtk', 'impeccable', 'ui-ux-pro-max', 'playwright-cli']
-    return shared + (['ai-memory', 'branch-manager', 'commit-message'] if target == 'wsl' else [])
+    return shared + (['branch-manager', 'commit-message'] if target == 'wsl' else [])
 
 
 def instructions(text, target):
@@ -52,11 +52,12 @@ def instructions(text, target):
 
 
 def settings(text, target):
-    """Change only explicit memory booleans. Refuse ambiguous TOML layouts."""
+    """Enable Codex's native memories without changing unrelated TOML."""
     expected = tomllib.loads(text)
-    tables = {'memories': {'generate_memories': target == 'windows', 'use_memories': target == 'windows'}}
-    if target == 'windows':
-        tables['features'] = {'memories': True}
+    tables = {
+        'memories': {'generate_memories': True, 'use_memories': True},
+        'features': {'memories': True},
+    }
     for table, values in tables.items():
         expected.setdefault(table, {}).update(values)
         section = re.search(r'(?m)^[ \t]*\[' + table + r'\][ \t]*(?:#.*)?$', text)
@@ -153,7 +154,6 @@ def prepare(target, stage, cache, windows_home):
     if win:
         playwright(cache, stage/'playwright-cli/cli')
     else:
-        binary(cache, 'ai-memory-linux-x86_64.tar.gz', stage/'ai-memory/bin/ai-memory')
         (stage/'impeccable/scripts/impeccable').chmod(0o755)
         launcher = stage/'playwright-cli/bin/playwright-cli'
         launcher.parent.mkdir(exist_ok=True)
@@ -176,6 +176,14 @@ def publish(changes, home, backup):
         for new, dest in changes:
             if dest.is_symlink() or (dest.exists() and dest.resolve() != dest.absolute()):
                 raise ValueError(f'Destino indireto: {dest}')
+            if new is None:
+                if not dest.exists():
+                    continue
+                saved = backup/dest.relative_to(home)
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                dest.rename(saved)
+                applied.append((new, dest, saved))
+                continue
             if dest.exists() and signature(new) == signature(dest):
                 continue
             dest.parent.mkdir(parents=True, exist_ok=True)
@@ -188,7 +196,7 @@ def publish(changes, home, backup):
             new.rename(dest)
     except Exception:
         for new, dest, saved in reversed(applied):
-            if dest.exists():
+            if new is not None and dest.exists():
                 dest.rename(new)
             if saved:
                 saved.rename(dest)
@@ -251,10 +259,14 @@ def verify_codex(exe, target):
                 time.sleep(2)
             if missing or duplicates:
                 raise ValueError('Skills ausentes, desativadas ou duplicadas: '+', '.join(missing+duplicates))
+            if 'ai-memory' in active:
+                raise ValueError('A skill AI Memory ainda está carregada no Codex.')
             conf = rpc('config/read', {'cwd':folder,'includeLayers':False}, 99)['config']
             for key in ('generate_memories', 'use_memories'):
-                if (conf.get('memories') or {}).get(key) != (target == 'windows'):
+                if (conf.get('memories') or {}).get(key) is not True:
                     raise ValueError('Memória divergente: '+key)
+            if (conf.get('features') or {}).get('memories') is not True:
+                raise ValueError('Recurso de memória nativa do Codex está desativado.')
             print(f'  Codex confirmou {len(expected)} skills e a configuração de memória.')
         finally:
             proc.stdin.close()
@@ -274,7 +286,7 @@ def smoke(root, target, *, skip_bridge=False):
         return result.stdout.strip()
 
     ext = '.exe' if target == 'windows' else ''
-    for name in ['rtk'] + (['ai-memory'] if target == 'wsl' else []):
+    for name in ['rtk']:
         print(' ', run(root/name/'bin'/(name+ext), '--version'))
     os_name = 'windows' if target == 'windows' else 'linux'
     print('  Impeccable', run(root/'impeccable/scripts/bin'/(os_name+'-x64')/('impeccable'+ext), '--version'))
@@ -321,6 +333,8 @@ def stage_changes(home, target, dest, cache, windows_home, simulate):
     cli = windows_home/'.agents/skills/playwright-cli/cli/playwright-cli.js'
     smoke(dest, target, skip_bridge=simulate and not cli.exists())
     changes.extend((dest/name,location(home,target,name)) for name in names(target))
+    for base in ('.agents/skills', '.codex/skills'):
+        changes.append((None, home/base/'ai-memory'))
     return changes
 
 

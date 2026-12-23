@@ -8,10 +8,10 @@ import install
 
 class Profiles(unittest.TestCase):
     def test_both_profiles(self):
-        for target, expected in [('windows', 21), ('wsl', 24)]:
+        for target, expected in [('windows', 21), ('wsl', 23)]:
             names = install.names(target)
             self.assertEqual(len(set(names + install.SUPERPOWERS)), expected)
-            self.assertEqual('ai-memory' in names, target == 'wsl')
+            self.assertNotIn('ai-memory', names)
             for name in names:
                 self.assertTrue((install.ROOT / 'skills' / name / 'SKILL.md').is_file())
 
@@ -36,8 +36,9 @@ class Profiles(unittest.TestCase):
         for target in ('windows','wsl'):
             after = install.settings(before, target)
             data = tomllib.loads(after)
-            self.assertEqual(data['memories']['use_memories'], target == 'windows')
-            self.assertEqual(data['memories']['generate_memories'], target == 'windows')
+            self.assertTrue(data['memories']['use_memories'])
+            self.assertTrue(data['memories']['generate_memories'])
+            self.assertTrue(data['features']['memories'])
             self.assertTrue(data['features']['other'])
             self.assertEqual(data['other'], {'a': 2})
             self.assertIn('# keep', after)

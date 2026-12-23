@@ -1,13 +1,13 @@
 # Skills Bundle · Codex e Claude Code no Windows + WSL2
 
-Este é o setup que uso para programar no **VS Code conectado ao WSL2** e, de vez em quando, no **Codex App do Windows**. Também tenho um perfil opcional para **Claude Code no WSL2**, com memória independente. As skills ficam disponíveis para o usuário em todos os projetos. No dia a dia, peço o trabalho pelo chat.
+Este é o setup que uso para programar no **VS Code conectado ao WSL2** e, de vez em quando, no **Codex App do Windows**. Também tenho um perfil opcional para **Claude Code no WSL2**. Cada ferramenta usa sua memória nativa. As skills ficam disponíveis para o usuário em todos os projetos. No dia a dia, peço o trabalho pelo chat.
 
-[Baixar o ZIP](https://github.com/guilhermehpmoraes/skills-bundle/archive/refs/heads/main.zip) · [Instalar](#instalação) · [Ver as 24 skills](#as-24-skills) · [Verificar e atualizar](#verificação-e-atualização)
+[Baixar o ZIP](https://github.com/guilhermehpmoraes/skills-bundle/archive/refs/heads/main.zip) · [Instalar](#instalação) · [Ver as 23 skills](#as-23-skills) · [Verificar e atualizar](#verificação-e-atualização)
 
 | Ambiente | Skills do bundle | Memória | Navegador |
 |---|---:|---|---|
-| Codex no VS Code/WSL2 | **24** | AI Memory por projeto | Edge do Windows via WSL |
-| Claude Code no VS Code/WSL2 | **24** | AI Memory em banco separado | Edge do Windows via WSL |
+| Codex no VS Code/WSL2 | **23** | Memória nativa do Codex | Edge do Windows via WSL |
+| Claude Code no VS Code/WSL2 | **23** | Auto memory nativa do Claude Code | Edge do Windows via WSL |
 | Windows nativo | **21** | Memória nativa do Codex | Edge do Windows |
 
 > [!IMPORTANT]
@@ -54,7 +54,7 @@ Para Ubuntu, troque `archlinux` pelo nome listado, por exemplo `Ubuntu-24.04`. S
 
 ### 3. Confira o resultado
 
-O instalador consulta o próprio Codex para conferir as skills carregadas e a configuração de memória. Procure **21** no Windows e **24** no WSL. Outras skills do seu usuário podem aparecer junto.
+O instalador consulta o próprio Codex para conferir as skills carregadas e a configuração da memória nativa. Procure **21** no Windows e **23** no WSL. Outras skills do seu usuário podem aparecer junto.
 
 Uma forma de testar pelo chat, em um repositório de exemplo, é pedir
 
@@ -64,7 +64,7 @@ Para tarefas comuns, fale normalmente. Por exemplo, “Corrige o cálculo do tot
 
 ## Claude Code no WSL2 (opcional)
 
-O perfil usa as mesmas 24 skills do WSL2, sem alterar as skills instaladas no Codex. O Superpowers é instalado separadamente pelo [marketplace oficial do projeto](https://github.com/obra/superpowers-marketplace), para usar as ferramentas e modelos do próprio Claude.
+O perfil usa as mesmas 23 skills do WSL2, sem alterar as skills instaladas no Codex. O Superpowers é instalado separadamente pelo [marketplace oficial do projeto](https://github.com/obra/superpowers-marketplace), para usar as ferramentas e modelos do próprio Claude.
 
 1. Instale primeiro o bundle do Codex no Windows, de modo que o Node e o Playwright do Windows estejam disponíveis.
 2. Abra a extensão Claude Code na janela remota do VS Code e conclua seu login. Respeite as políticas da conta de trabalho e as permissões de plugins da organização.
@@ -87,26 +87,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Claude -D
 
 As nove skills adaptadas são instaladas em `~/.claude/skills`. O instalador integra as mesmas regras de desenvolvimento ao `~/.claude/CLAUDE.md`, substituindo a seção Git Flow com esse título, e preserva as outras configurações em `~/.claude/settings.json`. As versões anteriores dos arquivos e skills substituídos ficam em `~/.claude/backups/skills-bundle-<data-hora>`. As skills e plugins corporativos existentes continuam disponíveis conforme as permissões da organização.
 
-**Memória separada.** O Claude usa `~/.local/share/claude-ai-memory` e o Codex usa `~/.local/share/codex-ai-memory`. Os bancos são independentes, inclusive quando os agentes trabalham no mesmo repositório. O perfil do Claude desativa a memória automática nativa para usar o AI Memory local e nunca importa as conversas ou notas do Codex. A leitura dessas notas durante conversas segue a política de dados da organização.
-
-### Migrar toda a memória nativa
-
-No chat, basta pedir uma destas opções:
-
-> Migre todas as memórias do Claude.
-
-> Migre todas as memórias do Codex.
-
-A skill do agente mencionado descobre as origens conhecidas, prepara a migração e a conclui no mesmo pedido. Não é necessário escolher pastas nem rodar comandos manualmente. Ela lista a quantidade de arquivos que encontrou e o resultado da migração. O pedido cita um único agente por vez; nunca cruza dados do Codex e do Claude.
-
-- **Codex no WSL:** importa todos os arquivos Markdown encontrados em `${CODEX_HOME:-$HOME/.codex}/memories` e `memories_v2`, inclusive notas de vários projetos. Os arquivos ficam intactos. Arquivos JSONL de sessões e histórico bruto não são importados.
-- **Claude Code no WSL:** importa o `~/.claude/CLAUDE.md`, todas as pastas padrão `~/.claude/projects/*/memory` e um `autoMemoryDirectory` definido nas configurações globais do Claude. Locais personalizados configurados somente dentro de projetos podem ser acrescentados pela skill quando forem encontrados durante a descoberta.
-- **Acesso em qualquer projeto:** a importação fica numa coleção global do agente. As notas que surgirem depois continuam separadas por repositório; a skill consulta as notas do projeto e a coleção global.
-- **Isolamento:** Codex e Claude têm bancos AI Memory separados. O Codex nativo do Windows continua independente. A migração copia o estado atual; gravações futuras na memória nativa não sincronizam automaticamente.
-
-As páginas importadas recebem destinos estáveis. Repetir a migração deixa páginas idênticas intactas. Se o AI Memory tiver trocado um trecho por `[REDACTED]` ou por um marcador tipado, como `[REDACTED:credential_path]`, a skill considera a página já importada somente quando todo o texto visível corresponde à origem. Outras diferenças são reportadas como conflito; a skill não sobrescreve nem tenta recuperar conteúdo ocultado. O instalador não migra memórias sozinho.
-
-## As 24 skills
+## As 23 skills
 
 ### Superpowers · 15 nos dois ambientes
 
@@ -133,11 +114,10 @@ O [Superpowers](https://github.com/obra/superpowers) é o único orquestrador. O
 | [Impeccable](skills/impeccable/SKILL.md) | Refinamento visual, acessibilidade e crítica de UX. |
 | [Playwright CLI](skills/playwright-cli/SKILL.md) | Teste de fluxos, interação, responsividade e capturas em um navegador isolado. |
 
-### Memória e Git · 3 exclusivas do WSL
+### Git · 2 exclusivas do WSL
 
 | Skill | Uso |
 |---|---|
-| [AI Memory](skills/ai-memory/SKILL.md) | Notas de decisões e continuidade por raiz do repositório, armazenadas localmente. |
 | [Branch Manager](skills/branch-manager/SKILL.md) | Git Flow com as branches de produção e desenvolvimento configuradas no projeto. |
 | [Commit Message](skills/commit-message/SKILL.md) | Commits agrupados por objetivo, em inglês, com gitmoji e Conventional Commits. |
 
@@ -145,7 +125,7 @@ O [Superpowers](https://github.com/obra/superpowers) é o único orquestrador. O
 
 - As skills locais vão para `~/.agents/skills` de cada ambiente. As duas de Git ficam em `~/.codex/skills` no Linux. O Superpowers vem do catálogo oficial do Codex. A cópia em `vendor/` serve para consulta da versão 7.1.0. Não copie essa pasta para as skills globais. O catálogo pode entregar uma versão mais nova.
 - O instalador mescla as instruções em `~/.codex/AGENTS.md` e ajusta as opções de memória de `~/.codex/config.toml`. Preserva o modelo principal, opções alheias e instruções fora do bloco gerenciado. [Perfil Windows](profiles/windows/instructions.md) · [Perfil WSL](profiles/wsl/instructions.md).
-- A memória nativa do Codex fica ativa no Windows. No WSL, a geração e consulta nativas ficam desligadas no perfil Codex instalado pelo bundle. O AI Memory registra notas de projeto em `~/.local/share/codex-ai-memory` e mantém uma coleção global separada para memória nativa migrada. Não importa sessões antigas nem abre uma porta de rede. Mudar a pasta ou worktree pode mudar a coleção de notas do projeto.
+- O Codex usa memória nativa no Windows e no WSL; o Claude Code usa a auto memory nativa no WSL. As memórias ficam separadas por ferramenta e ambiente. O instalador remove skills antigas do AI Memory e as guarda no backup local do perfil; os dados antigos em `~/.local/share/*-ai-memory` permanecem intactos e não são carregados.
 - O Playwright no WSL usa o Node e o Edge do Windows. A aplicação Linux deve estar acessível pelo Windows via `localhost`. Use dados fictícios para testes.
 - Os downloads do [manifesto](artifacts.json) são conferidos por SHA-256. O repositório não contém credenciais, histórico, notas pessoais, binários pré-compilados ou a pasta `node_modules`. Veja as [origens, versões e licenças](SOURCES.md).
 
@@ -163,7 +143,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Check
 
 Para atualizar, baixe a nova versão ou execute `git pull --ff-only` no clone e repita a instalação. Se usa também o Claude, acrescente `-Claude` ao atualizar e verificar os dois perfis. Pastas das skills de mesmo nome podem ser substituídas por inteiro. Para guardar personalizações, edite seu próprio fork.
 
-**Backup e reversão.** Em cada sistema, o instalador move os destinos locais substituídos para `~/.codex/backups/skills-bundle-<data-hora>/`, mantendo os caminhos relativos à pasta do usuário. Confira o caminho exibido. Para desfazer, compare as versões, recupere os arquivos anteriores e remova somente as skills acrescentadas pelo bundle. Se os arquivos globais forem novos, retire o bloco entre os marcadores `codex-dev-bundle`, as regras de Git Flow adicionadas e os ajustes de memória. O plugin é gerenciado separadamente em Plugins do Codex. As notas do AI Memory ficam fora do backup. Não publique backups de perfil.
+**Backup e reversão.** No Codex, o instalador move os destinos locais substituídos e as skills antigas do AI Memory para `~/.codex/backups/skills-bundle-<data-hora>/`; no Claude Code, usa `~/.claude/backups/skills-bundle-<data-hora>/`. Os caminhos relativos à pasta do usuário são preservados. Confira o caminho exibido. Para desfazer, compare as versões, recupere os arquivos anteriores e remova somente as skills acrescentadas pelo bundle. Se os arquivos globais forem novos, retire o bloco entre os marcadores `codex-dev-bundle` e as regras de Git Flow adicionadas. O plugin é gerenciado separadamente em Plugins do Codex. Os dados antigos do AI Memory em `~/.local/share/*-ai-memory` não são alterados. Não publique backups de perfil.
 
 | Problema | O que conferir |
 |---|---|
