@@ -34,14 +34,34 @@ def names(target):
     return shared + (['branch-manager', 'commit-message'] if target == 'wsl' else [])
 
 
-def instructions(text, target):
-    block = (ROOT/'profiles'/target/'instructions.md').read_text(encoding='utf-8').strip()
+def execution_policy(agent):
+    runtime = {
+        'codex': 'Use spawn_agent e sessões de terminal acompanháveis (exec_command com retorno antecipado e write_stdin ou equivalentes), quando disponíveis.',
+        'claude': 'Use Agent e Bash com run_in_background quando disponível e acompanhe as tarefas pelas notificações ou pelo identificador retornado.',
+    }
+    policy = (ROOT/'profiles/execution.md').read_text(encoding='utf-8').strip()
+    return policy.replace('{{runtime}}', runtime[agent])
+
+
+def check_execution_policy(path, agent='codex'):
+    text = path.read_text(encoding='utf-8')
+    if (text.count(BEGIN) != 1 or text.count(END) != 1
+            or execution_policy(agent) not in text[text.index(BEGIN):text.index(END)]):
+        raise ValueError(f'Política de execução ausente ou desatualizada em {path}. Reinstale o perfil.')
+
+
+def merge_block(text, block, filename='AGENTS.md'):
     if BEGIN in text or END in text:
         if text.count(BEGIN) != 1 or text.count(END) != 1 or text.index(BEGIN) > text.index(END):
-            raise ValueError('Bloco do bundle incompleto ou repetido em AGENTS.md')
-        result = text[:text.index(BEGIN)] + block + text[text.index(END)+len(END):]
-    else:
-        result = text + ('\n\n' if text else '') + block + '\n'
+            raise ValueError(f'Bloco do bundle incompleto ou repetido em {filename}')
+        return text[:text.index(BEGIN)] + block + text[text.index(END)+len(END):]
+    return text + ('\n\n' if text else '') + block + '\n'
+
+
+def instructions(text, target, *, agent='codex'):
+    block = (ROOT/'profiles'/target/'instructions.md').read_text(encoding='utf-8').strip()
+    block = block.replace('{{execution_policy}}', execution_policy(agent))
+    result = merge_block(text, block, 'CLAUDE.md' if agent == 'claude' else 'AGENTS.md')
     if target == 'wsl':
         rules = (ROOT/'profiles/wsl/git-flow.md').read_text(encoding='utf-8').strip()
         if rules not in result:
@@ -402,6 +422,7 @@ def main():
         install(home,target,windows_home,exe,False)
     else:
         smoke(home/'.agents/skills',target)
+    check_execution_policy(home/'.codex/AGENTS.md')
     verify_codex(exe,target)
 
 

@@ -1,6 +1,6 @@
 # Skills Bundle · Codex e Claude Code no Windows + WSL2
 
-Este é o setup que uso para programar no **VS Code conectado ao WSL2** e, de vez em quando, no **Codex App do Windows**. Também tenho um perfil opcional para **Claude Code no WSL2**. Cada ferramenta usa sua memória nativa. As skills ficam disponíveis para o usuário em todos os projetos. No dia a dia, peço o trabalho pelo chat.
+Este é o setup que uso para programar no **VS Code conectado ao WSL2** e, de vez em quando, no **Codex App do Windows**. O bundle também oferece perfis opcionais para **Claude Code no WSL2 e no Windows**. Cada ferramenta usa sua memória nativa. As skills ficam disponíveis para o usuário em todos os projetos. No dia a dia, peço o trabalho pelo chat.
 
 [Baixar o ZIP](https://github.com/guilhermehpmoraes/skills-bundle/archive/refs/heads/main.zip) · [Instalar](#instalação) · [Ver as 23 skills](#as-23-skills) · [Verificar e atualizar](#verificação-e-atualização)
 
@@ -8,7 +8,8 @@ Este é o setup que uso para programar no **VS Code conectado ao WSL2** e, de ve
 |---|---:|---|---|
 | Codex no VS Code/WSL2 | **23** | Memória nativa do Codex | Edge do Windows via WSL |
 | Claude Code no VS Code/WSL2 | **23** | Auto memory nativa do Claude Code | Edge do Windows via WSL |
-| Windows nativo | **21** | Memória nativa do Codex | Edge do Windows |
+| Codex no Windows | **21** | Memória nativa do Codex | Edge do Windows |
+| Claude Code no Windows (opcional) | **15** do Superpowers | Configuração existente | Configuração existente |
 
 > [!IMPORTANT]
 > **Quem instalar recebe meu perfil pessoal completo.** No WSL, as regras de Git Flow orientam o Codex a abrir branches de trabalho em repositórios com Git Flow configurado. Após um `finish` bem-sucedido, autorizam o push da branch de desenvolvimento. Para release ou hotfix, autorizam também o push da branch de produção e da tag criada. As permissões da sessão continuam valendo. Leia [as regras](profiles/wsl/git-flow.md), [branch-manager](skills/branch-manager/SKILL.md) e [commit-message](skills/commit-message/SKILL.md) antes de instalar. O instalador em si não publica código nem inicializa Git Flow nos seus projetos.
@@ -62,6 +63,16 @@ Uma forma de testar pelo chat, em um repositório de exemplo, é pedir
 
 Para tarefas comuns, fale normalmente. Por exemplo, “Corrige o cálculo do total e cria um teste de regressão” ou “Melhora a leitura desse formulário no celular e testa o envio”.
 
+## Paralelismo pelo chat
+
+Em uma conversa nova, descreva as tarefas juntas. Por exemplo, “Revise os descontos do carrinho e a autorização de exportação. Enquanto isso, rode a suíte de testes e me avise se algum resultado ficar pendente”.
+
+O coordenador separa as frentes independentes antes de montar um plano, delega em paralelo e informa o que precisa esperar. Pode agrupar tarefas pequenas e trabalhar em lotes conforme os recursos da sessão. Alterações que disputam os mesmos arquivos ou dependem uma da outra seguem em ordem. Dentro de um plano do Superpowers, o método de execução escolhido continua valendo.
+
+Quando a ferramenta permite, testes, builds e lint demorados rodam em segundo plano. Enquanto uma frente aguarda revisão, as outras podem avançar. O coordenador deve conferir os resultados, repetir as verificações afetadas por mudanças e validar a integração antes de concluir.
+
+A [política comum](profiles/execution.md) é instalada em `AGENTS.md` ou `CLAUDE.md`. Ela orienta o modelo em cada conversa. A quantidade de agentes depende da ferramenta, das permissões e dos recursos disponíveis. A delegação pode consumir mais tokens. O modo `-Check` confere a instalação sem iniciar conversas ou cobrar chamadas de modelo.
+
 ## Claude Code no WSL2 (opcional)
 
 O perfil usa as mesmas 23 skills do WSL2, sem alterar as skills instaladas no Codex. O Superpowers é instalado separadamente pelo [marketplace oficial do projeto](https://github.com/obra/superpowers-marketplace), para usar as ferramentas e modelos do próprio Claude.
@@ -71,21 +82,33 @@ O perfil usa as mesmas 23 skills do WSL2, sem alterar as skills instaladas no Co
 3. Execute **`Instalar-Claude.cmd`** com dois cliques. Esse instalador atua somente no perfil do Claude no WSL.
 4. Abra uma nova conversa do Claude Code e use o chat normalmente.
 
-Quem quiser instalar os dois perfis de uma vez, escolher a distribuição ou verificar uma instalação pode usar o PowerShell.
+Use o PowerShell para incluir o Claude Code no WSL, escolher a distribuição ou verificar a instalação.
 
 ~~~powershell
-# Windows e WSL: Codex + Claude Code
+# Codex no Windows e no WSL, mais Claude Code no WSL
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Claude -Distro archlinux
 
-# Só Claude, quando o bundle do Windows já estiver instalado
+# Só Claude Code no WSL, quando o bundle do Windows já estiver instalado
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -ClaudeOnly -Distro archlinux
 
-# Simulação ou verificação dos dois perfis
+# Simulação ou verificação dos três perfis
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Claude -Distro archlinux -Simulate
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Claude -Distro archlinux -Check
 ~~~
 
-As nove skills adaptadas são instaladas em `~/.claude/skills`. O instalador integra as mesmas regras de desenvolvimento ao `~/.claude/CLAUDE.md`, substituindo a seção Git Flow com esse título, e preserva as outras configurações em `~/.claude/settings.json`. As versões anteriores dos arquivos e skills substituídos ficam em `~/.claude/backups/skills-bundle-<data-hora>`. As skills e plugins corporativos existentes continuam disponíveis conforme as permissões da organização.
+As oito skills adaptadas são instaladas em `~/.claude/skills`. O instalador integra as mesmas regras de desenvolvimento ao `~/.claude/CLAUDE.md`, substituindo a seção Git Flow com esse título, e preserva as outras configurações em `~/.claude/settings.json`. As versões anteriores dos arquivos e skills substituídos ficam em `~/.claude/backups/skills-bundle-<data-hora>`. As skills e plugins corporativos existentes continuam disponíveis conforme as permissões da organização.
+
+## Claude Code no Windows (opcional)
+
+Instale o Claude Code nativo e faça login. A opção `-ClaudeWindows` acrescenta o Superpowers e a política de execução ao perfil nativo em `~/.claude/CLAUDE.md`. O perfil nativo não instala as oito skills locais do WSL nem as regras Git Flow. O Claude gerencia o registro do plugin.
+
+No PowerShell, para configurar os quatro perfis juntos, use o comando abaixo. Acrescente `-Simulate` para ensaiar ou `-Check` para verificar.
+
+~~~powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Claude -ClaudeWindows -Distro archlinux
+~~~
+
+Por padrão o PowerShell inclui os dois perfis do Codex. Use `-ClaudeOnly -ClaudeWindows` para os dois perfis do Claude. Para configurar apenas o Claude Code do Windows, com Python 3.11+ na pasta do bundle, execute `python -B -X utf8 install_claude.py install --native-windows`. Troque `install` por `simulate` ou `check` conforme necessário.
 
 ## As 23 skills
 
@@ -141,7 +164,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Simulate
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Check
 ```
 
-Para atualizar, baixe a nova versão ou execute `git pull --ff-only` no clone e repita a instalação. Se usa também o Claude, acrescente `-Claude` ao atualizar e verificar os dois perfis. Pastas das skills de mesmo nome podem ser substituídas por inteiro. Para guardar personalizações, edite seu próprio fork.
+Para atualizar, baixe a nova versão ou execute `git pull --ff-only` no clone e repita a instalação. Ao atualizar e verificar, acrescente `-Claude` para o Claude Code no WSL e `-ClaudeWindows` para o Claude Code no Windows. Pastas das skills de mesmo nome podem ser substituídas por inteiro. Para guardar personalizações, edite seu próprio fork.
 
 **Backup e reversão.** No Codex, o instalador move os destinos locais substituídos e as skills antigas do AI Memory para `~/.codex/backups/skills-bundle-<data-hora>/`; no Claude Code, usa `~/.claude/backups/skills-bundle-<data-hora>/`. Os caminhos relativos à pasta do usuário são preservados. Confira o caminho exibido. Para desfazer, compare as versões, recupere os arquivos anteriores e remova somente as skills acrescentadas pelo bundle. Se os arquivos globais forem novos, retire o bloco entre os marcadores `codex-dev-bundle` e as regras de Git Flow adicionadas. O plugin é gerenciado separadamente em Plugins do Codex. Os dados antigos do AI Memory em `~/.local/share/*-ai-memory` não são alterados. Não publique backups de perfil.
 

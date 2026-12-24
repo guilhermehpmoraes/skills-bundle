@@ -1,4 +1,4 @@
-"""Install the WSL bundle's skills for Claude Code with native memory enabled."""
+"""Install Claude Code's WSL bundle or the native Windows orchestration profile."""
 import argparse
 import json
 import os
@@ -18,11 +18,20 @@ CLAUDE_SKILLS = bundle.names('wsl')
 
 
 def find_claude():
-    if exe := shutil.which('claude'):
+    if exe := shutil.which('claude.exe' if os.name == 'nt' else 'claude'):
         return exe
-    options = list(Path.home().glob('.vscode-server/extensions/anthropic.claude-code-*-linux-x64/resources/native-binary/claude'))
+    if os.name == 'nt':
+        native = Path.home()/'.local/bin/claude.exe'
+        if native.is_file():
+            return str(native)
+        pattern = '.vscode/extensions/anthropic.claude-code-*-win32-*/resources/native-binary/claude.exe'
+    else:
+        pattern = '.vscode-server/extensions/anthropic.claude-code-*-linux-x64/resources/native-binary/claude'
+    options = list(Path.home().glob(pattern))
     if options:
         return str(max(options, key=lambda path: path.stat().st_mtime))
+    if os.name == 'nt':
+        raise ValueError('Instale a CLI do Claude Code no Windows ou a extensão local do VS Code.')
     raise ValueError('Instale e abra Claude Code no VS Code conectado ao WSL2.')
 
 
@@ -32,11 +41,20 @@ def instructions(text):
     section = re.compile(r'(?ms)^## Git branches \(git-flow\)[ \t]*\n.*?(?=^#{1,2} |\Z|^<!-- codex-dev-bundle:inicio -->)')
     if section.search(text):
         text = section.sub(rules + '\n\n', text, count=1)
-    result = bundle.instructions(text, 'wsl')
+    result = bundle.instructions(text, 'wsl', agent='claude')
     block_start = result.index(bundle.BEGIN)
     block_end = result.index(bundle.END) + len(bundle.END)
     block = result[block_start:block_end].replace('Desenvolvimento com Codex', 'Desenvolvimento com Claude Code')
+    block = block.replace('memória nativa do Codex', 'memória nativa do Claude Code')
     return result[:block_start] + block + result[block_end:]
+
+
+def windows_instructions(text):
+    block = (f'{bundle.BEGIN}\n## Desenvolvimento com Claude Code\n\n'
+             'Para software, Superpowers é o único orquestrador. Respeite o pedido atual, '
+             'as regras do repositório e as permissões existentes.\n\n'
+             f'{bundle.execution_policy("claude")}\n{bundle.END}')
+    return bundle.merge_block(text, block, 'CLAUDE.md')
 
 
 def settings(text):
@@ -98,9 +116,11 @@ def plugin_ready(exe, update=False):
     return modules
 
 
-def config_changes(home, stage):
+def config_changes(home, stage, native_windows=False):
     changes = []
-    for name, transform in [('CLAUDE.md', instructions), ('settings.json', settings)]:
+    files = [('CLAUDE.md', windows_instructions)] if native_windows else [
+        ('CLAUDE.md', instructions), ('settings.json', settings)]
+    for name, transform in files:
         old = home/'.claude'/name
         contents = old.read_text(encoding='utf-8') if old.exists() else ''
         new = stage/name
@@ -110,8 +130,10 @@ def config_changes(home, stage):
     return changes
 
 
-def prepare(home, stage, cache, windows_home):
-    changes = config_changes(home, stage)
+def prepare(home, stage, cache, windows_home, native_windows=False):
+    changes = config_changes(home, stage, native_windows)
+    if native_windows:
+        return changes
     bundle.prepare('wsl', stage, cache, windows_home)
     adapt(stage)
     bundle.smoke(stage, 'wsl')
@@ -120,7 +142,16 @@ def prepare(home, stage, cache, windows_home):
     return changes
 
 
-def check(home, exe, simulate=False):
+def check(home, exe, simulate=False, native_windows=False):
+    profile = home/'.claude/CLAUDE.md'
+    text = profile.read_text(encoding='utf-8')
+    if native_windows:
+        if windows_instructions(text) != text:
+            raise ValueError('Perfil do Claude Code no Windows ausente ou desatualizado.')
+        if not simulate:
+            plugin_ready(exe)
+        print('  Perfil de orquestração do Claude Code no Windows validado.')
+        return
     skills = home/'.claude/skills'
     for name in CLAUDE_SKILLS:
         if not (skills/name/'SKILL.md').is_file():
@@ -129,8 +160,9 @@ def check(home, exe, simulate=False):
         raise ValueError('A skill AI Memory ainda está instalada no Claude.')
     if json.loads((home/'.claude/settings.json').read_text(encoding='utf-8')).get('autoMemoryEnabled') is not True:
         raise ValueError('A memória automática nativa do Claude está desativada.')
-    if 'Desenvolvimento com Claude Code' not in (home/'.claude/CLAUDE.md').read_text(encoding='utf-8'):
+    if 'Desenvolvimento com Claude Code' not in text:
         raise ValueError('Perfil global do Claude ausente.')
+    bundle.check_execution_policy(profile, agent='claude')
     modules = bundle.SUPERPOWERS if simulate else plugin_ready(exe)
     duplicates = [s for s in modules if (skills/s/'SKILL.md').exists()]
     if duplicates:
@@ -140,22 +172,23 @@ def check(home, exe, simulate=False):
         bundle.smoke(skills, 'wsl')
 
 
-def apply(home, exe, windows_home, simulate):
+def apply(home, exe, windows_home, simulate, native_windows=False):
     with tempfile.TemporaryDirectory(prefix='.skills-claude-', dir=home) as folder:
         cache = Path(folder)
         stage = cache/'stage'
         stage.mkdir()
-        changes = prepare(home, stage, cache, windows_home)
+        changes = prepare(home, stage, cache, windows_home, native_windows)
         if not simulate:
             plugin_ready(exe, update=True)
-            # Plugin installation may have changed settings.json.
-            changes[:2] = config_changes(home, stage)
+            # Preserve changes to instructions and settings during plugin installation.
+            refreshed = config_changes(home, stage, native_windows)
+            changes[:len(refreshed)] = refreshed
         backup = home/'.claude/backups'/datetime.now().strftime('skills-bundle-%Y%m%d-%H%M%S-%f')
         bundle.publish(changes, home, backup)
-        check(home, exe, simulate=simulate)
+        check(home, exe, simulate=simulate, native_windows=native_windows)
         if simulate:
             stage.mkdir(exist_ok=True)
-            repeated = prepare(home, stage, cache, windows_home)
+            repeated = prepare(home, stage, cache, windows_home, native_windows)
             if bundle.publish(repeated, home, backup):
                 raise ValueError('Segunda instalação do Claude alterou o resultado.')
             print('  Simulação do Claude terminou sem mudanças no perfil real.')
@@ -164,26 +197,33 @@ def apply(home, exe, windows_home, simulate):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('mode', choices=['install','check','simulate'])
-    parser.add_argument('--windows-home', required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument('--windows-home')
+    target.add_argument('--native-windows', action='store_true')
     args = parser.parse_args()
-    if os.name != 'posix' or platform.machine().lower() != 'x86_64' or os.geteuid() == 0 or not os.environ.get('WSL_INTEROP'):
+    if args.native_windows:
+        if os.name != 'nt':
+            raise ValueError('Execute --native-windows no Windows nativo.')
+    elif os.name != 'posix' or platform.machine().lower() != 'x86_64' or os.geteuid() == 0 or not os.environ.get('WSL_INTEROP'):
         raise ValueError('Execute com usuário comum no WSL2 x86-64 e interoperabilidade ativa.')
     home = Path.home()
     custom = os.environ.get('CLAUDE_CONFIG_DIR')
     if custom and Path(custom).expanduser().resolve() != home/'.claude':
         raise ValueError('Este perfil usa a pasta padrão ~/.claude.')
-    windows_home = Path(subprocess.check_output(['wslpath','-u',args.windows_home], text=True).strip())
-    if not (windows_home/'.agents/skills/playwright-cli/cli/playwright-cli.js').is_file():
-        raise ValueError('Instale primeiro o perfil Codex no Windows para disponibilizar o Playwright.')
-    exe = find_claude()
-    print('[claude-wsl]', args.mode, flush=True)
+    windows_home = None
+    if not args.native_windows:
+        windows_home = Path(subprocess.check_output(['wslpath','-u',args.windows_home], text=True).strip())
+        if not (windows_home/'.agents/skills/playwright-cli/cli/playwright-cli.js').is_file():
+            raise ValueError('Instale primeiro o perfil Codex no Windows para disponibilizar o Playwright.')
+    exe = None if args.native_windows and args.mode == 'simulate' else find_claude()
+    print('[claude-windows]' if args.native_windows else '[claude-wsl]', args.mode, flush=True)
     if args.mode == 'check':
-        check(home, exe)
+        check(home, exe, native_windows=args.native_windows)
     elif args.mode == 'simulate':
         with tempfile.TemporaryDirectory(prefix='claude-bundle-test-') as folder:
-            apply(Path(folder), exe, windows_home, True)
+            apply(Path(folder), exe, windows_home, True, args.native_windows)
     else:
-        apply(home, exe, windows_home, False)
+        apply(home, exe, windows_home, False, args.native_windows)
 
 
 if __name__ == '__main__':

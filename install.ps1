@@ -5,7 +5,8 @@ param(
     [switch] $Check,
     [switch] $Simulate,
     [switch] $Claude,
-    [switch] $ClaudeOnly
+    [switch] $ClaudeOnly,
+    [switch] $ClaudeWindows
 )
 $ErrorActionPreference = 'Stop'
 if ($Check -and $Simulate) { throw 'Choose -Check or -Simulate.' }
@@ -29,7 +30,10 @@ try {
         if ($app) { $env:BUNDLE_CODEX_EXE = Join-Path $app.InstallLocation 'app\resources\codex.exe' }
     }
     if ($mode -eq 'install') {
-        Write-Host 'Perfil completo: Windows + WSL2. Inclui as regras pessoais de Git Flow e push apos finish.'
+        if (!$ClaudeOnly) { Write-Host 'Codex no Windows e no WSL2.' }
+        if ($Claude -or $ClaudeOnly) { Write-Host 'Claude Code no WSL2.' }
+        if ($ClaudeWindows) { Write-Host 'Claude Code no Windows (Superpowers e orquestracao).' }
+        Write-Host 'O perfil WSL2 inclui as regras pessoais de Git Flow e push apos finish.'
         Write-Host 'Revise profiles/wsl/git-flow.md e o README antes de executar.'
     }
     if (!$ClaudeOnly) {
@@ -47,6 +51,11 @@ try {
         & wsl.exe @wslArgs --cd $PSScriptRoot --exec python3 -B -X utf8 -u install_claude.py $mode --windows-home $HOME
         if ($LASTEXITCODE -ne 0) { throw "Falha no Claude Code ($mode)." }
         Write-Host "OK - Claude Code no WSL2 ($mode)."
+    }
+    if ($ClaudeWindows) {
+        & $python -B -X utf8 -u (Join-Path $PSScriptRoot 'install_claude.py') $mode --native-windows
+        if ($LASTEXITCODE -ne 0) { throw "Falha no Claude Code no Windows ($mode)." }
+        Write-Host "OK - Claude Code no Windows ($mode)."
     }
 } finally {
     $env:BUNDLE_CODEX_EXE = $previousExe
